@@ -1,0 +1,372 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\IfFileExists{french.ldf}{\usepackage[french]{babel}}{\usepackage[english]{babel}}
+\usepackage[a4paper,margin=2cm,top=2.4cm,bottom=2.2cm]{geometry}
+\usepackage[table]{xcolor}
+\usepackage{amssymb}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{needspace}
+\newcolumntype{L}[1]{>{\bfseries\raggedright\arraybackslash}p{#1}}
+\usepackage{tikz}
+\usepackage[most]{tcolorbox}
+\usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black]{hyperref}
+
+\definecolor{navy}{HTML}{1F3864}
+\definecolor{lightnavy}{HTML}{E8EDF6}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\renewcommand{\arraystretch}{1.25}
+
+% ---------- En-tete et pied de page ----------
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textcolor{navy}{Questionnaire de fin de module}}
+\rhead{\small\textcolor{navy}{Développement et déploiement d'applications intelligentes}}
+\cfoot{\small Page \thepage\ sur \pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ---------- Titres de section ----------
+\newcommand{\partie}[2]{%
+  \Needspace{9cm}
+  \vspace{8pt}
+  \begin{tcolorbox}[colback=navy,colframe=navy,coltext=white,arc=2pt,boxrule=0pt,
+      left=6pt,right=6pt,top=3pt,bottom=3pt,before skip=6pt,after skip=6pt]
+    \textbf{\large Partie #1 : #2}
+  \end{tcolorbox}%
+}
+
+% ---------- Zone de reponse : titre, consigne, hauteur ----------
+% \zone{Titre}{Consigne}{Hauteur}
+\newcommand{\zone}[3]{%
+  \begin{tcolorbox}[enhanced,colback=white,colframe=navy!70,boxrule=0.6pt,arc=2pt,
+      title={\textbf{#1}\hfill{\footnotesize\itshape #2}},
+      fonttitle=\small,coltitle=navy,colbacktitle=lightnavy,
+      height=#3,valign=top,nobeforeafter,before skip=4pt,after skip=8pt]
+  \end{tcolorbox}\par
+}
+\newcommand{\rempli}[4]{%
+  \begin{tcolorbox}[enhanced,colback=white,colframe=navy!70,boxrule=0.6pt,arc=2pt,
+      title={\textbf{#1}\hfill{\footnotesize\itshape #2}},
+      fonttitle=\small,coltitle=navy,colbacktitle=lightnavy,
+      height=#3,valign=top,nobeforeafter,before skip=4pt,after skip=8pt]
+    #4
+  \end{tcolorbox}\par
+}
+
+% ---------- Champ sur une ligne ----------
+\newcommand{\champ}[1]{\noindent\textbf{#1}\,\dotfill\par\vspace{2pt}}
+
+% ---------- Cases a cocher ----------
+\newcommand{\case}{$\square$\,}
+\newcommand{\coche}{$\boxtimes$\,}
+
+\begin{document}
+
+% =====================================================
+%                    PAGE DE TITRE
+% =====================================================
+\begin{center}
+  {\Large\bfseries\color{navy} Questionnaire PFA}\\[4pt]
+  {\large Projet }\\[2pt]
+  {\normalsize Projet de fin de module}
+\end{center}
+
+\vspace{2pt}
+\begin{tcolorbox}[colback=lightnavy,colframe=navy!50,boxrule=0.4pt,arc=2pt,left=6pt,right=6pt]
+\textbf{Consignes de remplissage}
+\begin{itemize}[leftmargin=14pt,itemsep=1pt,topsep=2pt]
+  \item Un seul questionnaire par groupe, à remettre avant votre créneau de présentation (15 minutes).
+  \item Répondez de façon précise et concise. Les informations doivent être cohérentes avec votre dépôt GitHub, votre rapport et votre présentation.
+  \item Pour les parties «~recopier~», reprenez le texte tel qu'il figure dans votre rapport, sans le reformuler.
+  \item Tous les liens doivent être \textbf{publics} (accès «~Toute personne disposant du lien~») et testés en navigation privée avant la remise.
+\end{itemize}
+\end{tcolorbox}
+
+\partie{0}{Identification du projet}
+
+\champ{Titre du projet : Assistant documentaire RAG – conformité des documents publics marocains}
+\champ{Nom du groupe : Groupe 3}
+\champ{Membre 1 (nom, prénom, matricule) : Joshua-Phil-Lilan BAYONNE-MANGA — matricule à renseigner}
+\champ{Membre 2 (nom, prénom, matricule) : Djamila HACHIMI SOBA — matricule à renseigner}
+\champ{Membre 3 (nom, prénom, matricule) : Non applicable}
+\champ{Membre 4 (nom, prénom, matricule) : Non applicable}
+\champ{Encadrant(e) : à renseigner}
+\champ{Date de remise : 18 décembre 2026}
+\champ{Créneau de présentation (date et heure) : à renseigner}
+
+\vspace{4pt}
+\textbf{Domaine d'application} (cocher) :\quad
+\case Vision par ordinateur \quad
+\coche Traitement du langage naturel \quad
+\case Données tabulaires \quad
+\case Séries temporelles \quad
+\case Audio / parole \quad
+\coche IA générative / agents \quad
+\case Autre : \dotfill
+
+% =====================================================
+\partie{1}{Cahier des charges}
+
+\textit{Recopiez le cahier des charges tel que défini au début du projet. Indiquez ensuite les écarts éventuels.}
+
+\rempli{1.1 Cahier des charges (à recopier)}{objectifs, fonctionnalités attendues, contraintes, livrables}{9.5cm}{
+\textbf{Contexte et objectif.} Développer un assistant documentaire fondé sur la recherche augmentée par génération (RAG) pour consulter des textes réglementaires publics marocains et vérifier la conformité de documents soumis à ces textes. La réponse doit être sourcée, reproductible et limitée aux informations présentes dans le corpus.
+
+\textbf{Fonctionnalités attendues.} Ingestion de PDF officiels, extraction OCR de secours, nettoyage et découpage par article, indexation vectorielle et lexicale, recherche hybride, génération en français avec citations [S\#], garde-fous contre les hallucinations et les versions de textes obsolètes, rapport de conformité exigence par exigence, API FastAPI et interface Streamlit.
+
+\textbf{Contraintes.} Fonctionnement possible sans clé payante grâce à Ollama, modèles légers utilisables sur un ordinateur portable, séparation claire des données et des résultats, documentation reproductible, refus lorsque le corpus ne contient pas la preuve.
+
+\textbf{Livrables.} Code source, dépendances, index reconstruisible, corpus décrit par un inventaire, tests automatisés, interface, API, jeu d'évaluation, rapport de résultats et démonstration.
+}
+
+\rempli{1.2 Écarts avec la version finale}{fonctionnalités ajoutées, modifiées ou abandonnées, et pourquoi}{4cm}{
+Le périmètre initial n'a pas changé. La génération peut utiliser Ollama en local ou OpenAI en option ; aucun modèle payant n'est requis pour l'installation de base. Les fonctions annoncées sont implémentées, mais la mise à jour automatique du corpus, l'authentification avancée, la couverture exhaustive de la réglementation marocaine et le fine-tuning ont été exclus. Le jeu d'évaluation contient encore un modèle à quatre cas sans réponses remplies ; les métriques RAGAS ne sont donc pas encore chiffrées.
+}
+
+% =====================================================
+\partie{2}{Problématique}
+
+\rempli{2.1 Problématique (à recopier)}{formulée sous forme de question}{4.2cm}{
+Comment permettre à un agent administratif, un juriste ou une organisation de consulter des textes réglementaires marocains et de vérifier rapidement la conformité d'un document, tout en garantissant que chaque réponse soit fondée sur une source exacte, citée et vérifiable ?
+}
+
+\rempli{2.2 Justification et intérêt}{à qui s'adresse la solution ? quel problème concret résout-elle ?}{4.5cm}{
+La solution s'adresse aux agents administratifs, responsables conformité, juristes, entreprises et citoyens qui doivent retrouver les obligations applicables dans des textes dispersés. Elle réduit le risque d'invention d'article ou de citation obsolète, fournit des références avec texte, article et page, produit un verdict d'exigence et refuse les demandes sans preuve suffisante. Elle constitue une aide à la décision, sans remplacer un avis juridique.
+}
+
+% =====================================================
+\partie{3}{Schéma synoptique}
+
+\textit{Insérez le schéma synoptique global de votre solution (dessin à la main, image insérée ou figure \LaTeX/TikZ). Il doit faire apparaître le trajet de la donnée, de la source jusqu'à l'utilisateur final.}
+
+\rempli{3.1 Schéma synoptique}{blocs, flèches orientées et nom des technologies}{9.5cm}{
+\begin{center}
+\begin{tikzpicture}[node distance=1.1cm, every node/.style={align=center,font=\scriptsize},
+box/.style={draw=navy,rounded corners,fill=lightnavy,minimum width=2.25cm,minimum height=1cm}]
+\node[box] (s) {Sources PDF\\Adala / BO};
+\node[box,right=of s] (e) {Extraction\\PyMuPDF / Tesseract};
+\node[box,right=of e] (c) {Nettoyage et chunking\\articles + métadonnées};
+\node[box,right=of c] (i) {Indexation\\E5 + ChromaDB + BM25};
+\node[box,below=1.2cm of i] (r) {Recherche hybride\\RRF / reranking};
+\node[box,left=of r] (l) {LLM / Ollama\\réponse citée};
+\node[box,left=of l] (g) {Garde-fous\\citations / refus};
+\node[box,left=of g] (u) {Utilisateur\\API FastAPI / Streamlit};
+\draw[->,thick] (s)--(e); \draw[->,thick] (e)--(c); \draw[->,thick] (c)--(i);
+\draw[->,thick] (i)--(r); \draw[->,thick] (r)--(l); \draw[->,thick] (l)--(g); \draw[->,thick] (g)--(u);
+\node[below=0.25cm of r,font=\scriptsize] {Question utilisateur};
+\draw[->,thick,dashed] (u.north) |- (r.south);
+\end{tikzpicture}
+\end{center}
+Flux documentaire : les PDF sont extraits, nettoyés et découpés par article, puis indexés dans ChromaDB et BM25. Flux de requête : question → recherche dense/lexicale fusionnée → passages → LLM → garde-fous → réponse ou refus → utilisateur.
+}
+
+\textbf{3.2 Contenu du schéma} (cocher ce qui est représenté) :\\
+\coche Source(s) de données \quad
+\coche Prétraitement / nettoyage \quad
+\case Entraînement du modèle \quad
+\coche Évaluation \quad
+\coche Modèle déployé \quad
+\coche API / back-end \quad
+\coche Interface utilisateur \quad
+\coche Environnement de déploiement (conteneur, cloud, etc.)
+
+\vspace{6pt}
+\textbf{3.3 Légende des blocs}
+
+\begin{tabularx}{\linewidth}{|>{\centering\arraybackslash}p{0.9cm}|X|X|X|}
+\hline
+\rowcolor{lightnavy}
+\textbf{N°} & \textbf{Nom du bloc} & \textbf{Rôle} & \textbf{Technologie / outil} \\ \hline
+1 & Sources officielles & Fournir les textes réglementaires PDF & Adala, Bulletin officiel, FNBTP \\[6pt] \hline
+2 & Extraction et nettoyage & Extraire/OCRiser et normaliser les pages & PyMuPDF, Tesseract \\[6pt] \hline
+3 & Chunking & Découper par article et rattacher les métadonnées & Python / ragconf.chunking \\[6pt] \hline
+4 & Indexation & Encoder les passages et construire les index & E5, ChromaDB, rank-bm25 \\[6pt] \hline
+5 & Recherche et génération & Récupérer les sources puis répondre ou refuser & RRF, Ollama/OpenAI \\[6pt] \hline
+6 & Application & Exposer les fonctions et gérer les documents soumis & FastAPI, Streamlit \\[6pt] \hline
+\end{tabularx}
+
+% =====================================================
+\partie{4}{Description du jeu de données (dataset)}
+
+\begin{tabularx}{\linewidth}{|L{5.2cm}|X|}
+\hline
+Nom du dataset & Corpus réglementaire marocain (7 textes) \\[8pt] \hline
+Source (URL ou producteur) & Adala (6 textes), FNBTP pour une copie du décret 2-22-431 ; les URLs exactes restent à renseigner \\[8pt] \hline
+Licence et droits d'usage & À vérifier sur chaque source ; aucune licence n'est actuellement documentée dans l'inventaire \\[8pt] \hline
+Type de données & PDF de textes juridiques, en français ; passages HTML/texte reconstruits avec article, page et métadonnées \\[8pt] \hline
+Nombre d'échantillons & 649 passages indexés \\[8pt] \hline
+Nombre de variables (features) & 7 champs utiles : texte, document, article, page, domaine, type, statut \\[8pt] \hline
+Variable cible et classes & Aucun entraînement supervisé. La réponse attendue peut être une réponse sourcée, INSUFFISANT, ou conforme/non conforme/non déterminé \\[14pt] \hline
+Répartition entraînement / validation / test & Pas de split ML supervisé ; modèle d'embedding pré-entraîné. Le jeu d'évaluation est prévu séparément \\[8pt] \hline
+Taille sur disque & PDF bruts : environ 10,95 Mo ; index : environ 11,63 Mo \\[8pt] \hline
+Données personnelles ou sensibles ? & \coche Non \quad \case Oui, précisez : textes publics ; les documents soumis par l'utilisateur peuvent être sensibles \\[8pt] \hline
+\end{tabularx}
+
+\vspace{6pt}
+\rempli{4.1 Description du contenu}{nature des données, période, unités, exemple d'un échantillon}{4cm}{
+Le corpus couvre sept textes marocains : Loi 09-08 (données personnelles), Loi 31-13 (accès à l'information), Loi 55-19 (simplification administrative), Loi 43-20 (services de confiance), Loi 05-20 (cybersécurité), Décret 2-21-406 (application de la Loi 05-20) et Décret 2-22-431 (marchés publics). Chaque passage contient un numéro d'article, le titre du texte, sa langue, son domaine, sa page et le texte extrait. Un échantillon est identifié par un identifiant du type \texttt{loi\_31\_13::article-2-morceau-1}.
+}
+
+\rempli{4.2 Prétraitement appliqué}{nettoyage, valeurs manquantes, normalisation, augmentation, encodage}{4cm}{
+Extraction avec PyMuPDF ; OCR Tesseract français/arabe en secours ; suppression des en-têtes, pieds de page répétés et numéros de page ; correction des césures ; découpage par article et redécoupage avec chevauchement lorsque nécessaire ; rattachement des métadonnées du fichier d'inventaire. Les passages sont encodés par \texttt{intfloat/multilingual-e5-small}, indexés dans ChromaDB et également intégrés à rank-BM25 pour la recherche lexicale.
+}
+
+\rempli{4.3 Qualité, biais et limites du dataset}{déséquilibre des classes, représentativité, erreurs d'étiquetage}{3.8cm}{
+Le corpus est limité à sept textes et ne couvre donc qu'une partie de la réglementation marocaine. Il est principalement français ; un texte de marché public provient d'une copie tierce et les versions/abrogations doivent être vérifiées sur les sources officielles. Les articles mal détectés, les tableaux et les mises en page complexes peuvent produire des passages incomplets. Le jeu d'évaluation n'est pas encore rempli, donc aucun déséquilibre empirique ni score de représentativité n'est disponible.
+}
+
+% =====================================================
+\partie{5}{Ce que réalise l'application}
+
+\rempli{5.1 Résumé de l'application}{8 à 10 lignes : entrée, traitement, sortie, utilisateur visé}{5.5cm}{
+L'utilisateur saisit une question portant sur un texte réglementaire ou téléverse un document pour contrôler sa conformité. Le système extrait ou récupère les passages pertinents du corpus. La recherche dense avec \texttt{multilingual-e5-small} et la recherche lexicale BM25 sont combinées par fusion RRF ; un reranking peut être activé. Les passages sont remis au modèle avec leurs références. Le modèle produit une réponse en français ou, pour la conformité, des verdicts par exigence. Les garde-fous vérifient les numéros d'article, les citations [S\#] et la validité du JSON. Si la preuve est absente, la réponse est refusée ou marquée « non déterminé ». La sortie indique les sources et les extraits employés. Les utilisateurs visés sont les agents administratifs, juristes, responsables conformité et organisations soumises à des obligations publiques. L'application expose ses fonctions par FastAPI et Streamlit.
+}
+
+\textbf{5.2 Fiche technique}
+
+\begin{tabularx}{\linewidth}{|L{5.2cm}|X|}
+\hline
+Modèle(s) utilisé(s) & Embeddings intfloat/multilingual-e5-small ; reranker BGE-M3 facultatif ; LLM Ollama (phi3:mini actuellement) ou OpenAI \\[8pt] \hline
+Bibliothèques et frameworks & PyMuPDF, Tesseract, sentence-transformers, ChromaDB, rank-bm25, FastAPI, Streamlit, pytest \\[8pt] \hline
+Langage(s) de programmation & Python 3.12, SQL/JSON pour les données, TeX/Markdown pour les livrables \\[8pt] \hline
+Métrique(s) d'évaluation & Rappel/RRF, rappel du contexte, exactitude des citations, refus correct, faux refus, fidélité et pertinence RAGAS \\[8pt] \hline
+Résultats obtenus (valeurs chiffrées) & 649 passages indexés ; 39 tests pytest réussis le 18/12/2026 ; aucune métrique RAGAS sur jeu distinct à ce jour \\[14pt] \hline
+Mode de déploiement & Exécution locale Python, Docker prévu ; API Uvicorn et interface Streamlit \\[8pt] \hline
+Environnement requis (OS, RAM, GPU) & Windows/Linux, Python 3.12, Ollama local pour le modèle de génération ; aucun GPU obligatoire ; Docker facultatif \\[8pt] \hline
+\end{tabularx}
+
+\vspace{6pt}
+\rempli{5.3 Fonctionnalités démontrables}{liste de ce qui sera montré pendant la présentation}{4cm}{
+\textbf{À démontrer :} ingestion des 7 PDF et affichage du nombre de passages ; question factuelle sur la Loi 31-13 avec sources [S\#] ; question hors corpus entraînant un refus ; vérification de conformité d'un document réel ou synthétique avec verdict par exigence ; appel des endpoints FastAPI \texttt{/health}, \texttt{/documents}, \texttt{/ask} et \texttt{/compliance} ; lancement de Streamlit ou Docker si disponible.
+\vspace{2pt}
+\textbf{État au 18/12/2026 :} ingestion, API, garde-fous et tests sont présents ; le parcours réel Ollama reste à filmer et les métriques sont à produire sur un jeu distinct.
+}
+
+% =====================================================
+\partie{6}{Liens à remettre}
+
+\textit{Chaque lien doit être complet (commençant par \texttt{https://}) et accessible sans connexion.}
+
+\begin{tabularx}{\linewidth}{|L{4.4cm}|X|}
+\hline
+Lien du dépôt GitHub & https://github.com/joshBM7/assistant-documentaire-rag-conformite-marocaine \\[18pt] \hline
+Branche ou tag à évaluer & Branche \texttt{main}, commit \texttt{44b4076} \\[8pt] \hline
+Lien GitHub public de la vidéo & https://github.com/joshBM7/assistant-documentaire-rag-conformite-marocaine/blob/main/demo\%20version\%20beta.mp4 \\[18pt] \hline
+Lien GitHub de la démo de l'application & https://github.com/joshBM7/assistant-documentaire-rag-conformite-marocaine (instructions dans README ; application non hébergée en ligne) \\[18pt] \hline
+\end{tabularx}
+
+\vspace{6pt}
+\textbf{Autres liens} (à reporter aussi dans le planning de présentation) :
+
+\begin{tabularx}{\linewidth}{|L{4.4cm}|X|}
+\hline
+Lien GitHub des exécutables & Sans objet : aucun exécutable distribué ; code source disponible dans le dépôt \\[12pt] \hline
+Lien GitHub d'installation de l'application & https://github.com/joshBM7/assistant-documentaire-rag-conformite-marocaine/blob/main/README.md \\[12pt] \hline
+Lien GitHub du rapport & https://github.com/joshBM7/assistant-documentaire-rag-conformite-marocaine/blob/main/compte-rendu-semaine2.tex (rapport d'avancement ; rapport final à ajouter) \\[12pt] \hline
+Lien GitHub de la présentation & https://github.com/joshBM7/assistant-documentaire-rag-conformite-marocaine (support de présentation non identifié dans le dépôt) \\[12pt] \hline
+\end{tabularx}
+
+\vspace{6pt}
+\textbf{Liste de vérification avant remise} :
+\begin{itemize}[leftmargin=14pt,itemsep=1pt,topsep=2pt,label=$\square$]
+  \item[$\square$] Tous les liens s'ouvrent en navigation privée, sans demande d'autorisation. — À finaliser.
+  \item[$\boxtimes$] Le dépôt GitHub contient un \texttt{README} avec les étapes d'installation et d'exécution.
+  \item[$\boxtimes$] Le dépôt GitHub contient le code source, le fichier des dépendances et l'inventaire du corpus.
+  \item[$\square$] Les vidéos sont lisibles, avec un son audible, et montrent l'application en fonctionnement. — À publier.
+  \item[$\square$] Le dossier de démonstration permet de lancer l'application sans modifier le code. — Docker à construire et à tester.
+\end{itemize}
+
+% =====================================================
+\partie{7}{Bilan de l'expérience}
+
+\textbf{7.1 Atteinte des objectifs}
+
+\begin{tabularx}{\linewidth}{|X|c|c|c|}
+\hline
+\rowcolor{lightnavy}
+\textbf{Objectif ou fonctionnalité du cahier des charges} & \textbf{Atteint} & \textbf{Partiel} & \textbf{Non atteint} \\ \hline
+Ingestion et indexation du corpus & $\boxtimes$ & $\square$ & $\square$ \\ \hline
+Recherche hybride dense + BM25 & $\boxtimes$ & $\square$ & $\square$ \\ \hline
+Réponse citée avec garde-fous & $\boxtimes$ & $\square$ & $\square$ \\ \hline
+Module de vérification de conformité & $\square$ & $\boxtimes$ & $\square$ \\ \hline
+Évaluation chiffrée sur jeu distinct & $\square$ & $\square$ & $\boxtimes$ \\ \hline
+\end{tabularx}
+
+\vspace{8pt}
+\textbf{7.2 Répartition du travail}
+
+\begin{tabularx}{\linewidth}{|p{4.5cm}|X|c|}
+\hline
+\rowcolor{lightnavy}
+\textbf{Membre} & \textbf{Tâches réalisées} & \textbf{Part (\%)} \\ \hline
+Joshua-Phil-Lilan BAYONNE-MANGA & Architecture RAG, ingestion/recherche, intégration, API et livrables & À confirmer \\ \hline
+Djamila HACHIMI SOBA & Corpus, validation des données, tests fonctionnels et documentation métier & À confirmer \\ \hline
+\rule{0pt}{2.2em} & Non applicable & \\ \hline
+\rule{0pt}{2.2em} & Non applicable & \\ \hline
+\end{tabularx}
+
+\vspace{8pt}
+\rempli{7.3 Difficultés rencontrées et solutions}{techniques, organisationnelles, données}{5cm}{
+Les principales difficultés ont été l'extraction des PDF dont la mise en page varie, la détection fiable des articles, la validation des citations et l'absence de GPU pour les grands modèles. Elles ont été traitées par OCR de secours, règles de découpage, chevauchement des passages, garde-fous explicites et modèles locaux légers. Les documents officiels et licences restent à vérifier manuellement. Les métriques ne sont pas encore mesurées faute de jeu d'évaluation suffisamment complet. Docker Desktop n'a pas été disponible lors de la construction initiale.
+}
+
+\rempli{7.4 Ce qui a bien fonctionné}{choix techniques, méthode de travail, outils}{3.5cm}{
+Le corpus de 7 textes est ingéré et reconstruit de façon reproductible : 649 passages sont indexés. Les tests passent sans clé ni téléchargement externe grâce aux composants factices. La recherche hybride combine efficacement les termes juridiques exacts et la recherche sémantique. Le refus par défaut, les citations obligatoires et la séparation des composants facilitent la vérification et les tests.
+}
+
+\rempli{7.5 Compétences acquises}{techniques et transversales}{3.8cm}{
+Ingestion et OCR de documents PDF, découpage juridique, embeddings multilingues, indexation vectorielle, recherche hybride RRF, BM25, intégration FastAPI/Streamlit, garde-fous de génération, tests automatisés et évaluation RAG. Compétences transversales : cadrage du périmètre, travail sur des données réglementaires, documentation reproductible, analyse des limites et présentation orale.
+}
+
+\rempli{7.6 Limites de la solution et pistes d'amélioration}{ce que vous feriez avec plus de temps}{4cm}{
+Ajouter 50 à 100 questions distinctes réparties entre faits, synthèse, conformité et refus ; mesurer les métriques sur un lot de test séparé ; vérifier les statuts et modifications des textes ; renseigner les URLs, licences et dates ; améliorer la détection des tableaux et articles ; ajouter une mise à jour contrôlée du corpus ; journaliser les requêtes ; construire et tester Docker ; publier une démo et renforcer l'évaluation humaine de la fidélité.
+}
+
+\rempli{7.7 Ce que vous feriez différemment}{si vous recommenciez le projet}{3.5cm}{
+Nous commencerions plus tôt par le jeu d'évaluation et définirions les métriques avant l'optimisation du modèle. Nous vérifierions chaque source, licence et statut avant l'ingestion. Nous établirions une routine de démonstration automatisée, Docker et publication dès le premier jalon, afin de disposer de preuves reproductibles sans attendre la fin du projet.
+}
+
+\Needspace{5cm}
+\textbf{7.8 Auto-évaluation} (entourer ou cocher, de 1 = très faible à 5 = excellent) :
+
+\begin{tabularx}{\linewidth}{|X|c|c|c|c|c|}
+\hline
+\rowcolor{lightnavy}
+\textbf{Critère} & \textbf{1} & \textbf{2} & \textbf{3} & \textbf{4} & \textbf{5} \\ \hline
+Qualité technique du projet & $\square$ & $\square$ & $\square$ & $\boxtimes$ & $\square$ \\ \hline
+Qualité des données et de l'évaluation & $\square$ & $\square$ & $\boxtimes$ & $\square$ & $\square$ \\ \hline
+Travail d'équipe & $\square$ & $\square$ & $\square$ & $\boxtimes$ & $\square$ \\ \hline
+Respect des délais & $\square$ & $\square$ & $\boxtimes$ & $\square$ & $\square$ \\ \hline
+Satisfaction globale & $\square$ & $\square$ & $\square$ & $\boxtimes$ & $\square$ \\ \hline
+\end{tabularx}
+
+\vspace{8pt}
+\rempli{7.9 Commentaires libres}{sur le module, le projet ou l'encadrement}{3cm}{
+Le module a permis de produire une chaîne RAG complète et de distinguer les composants démontrés des fonctions encore à mesurer. Il serait utile de préciser les critères attendus pour les livrables « agent », l'évaluation chiffrée et les liens publics. Une démonstration réelle avec modèle local, un jeu de test et les métriques devraient être exigés avant la remise finale.
+}
+
+% =====================================================
+\partie{8}{Déclaration}
+
+\textbf{Sources et outils d'IA générative utilisés} (le cas échéant, préciser pour quelles tâches) :
+
+\rempli{8.1 Déclaration d'usage}{outils, tâches concernées, vérification effectuée}{2.8cm}{
+GitHub Copilot via VS Code/Copilot SDK a assisté à la rédaction du questionnaire et à sa mise en cohérence avec le dépôt. Ollama et/ou OpenAI sont utilisés par l'application comme modèles de génération locaux ou externes ; les citations et les sorties sont vérifiées par les garde-fous et les tests. Les informations factuelles ont été recoupées avec les fichiers du dépôt (README, fiche de cadrage, inventaire, code source et résultats de \texttt{pytest}). Le code généré ou modifié doit être relu avant remise publique.
+}
+
+\case Nous certifions que les informations de ce questionnaire sont exactes et que le travail présenté est celui de notre groupe.
+
+\vspace{14pt}
+\begin{tabularx}{\linewidth}{XXX}
+\textbf{Date :} \dotfill & \textbf{Nom du représentant :} \dotfill & \textbf{Signature :} \dotfill \\
+\end{tabularx}
+
+\end{document}
