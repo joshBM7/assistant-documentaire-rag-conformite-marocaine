@@ -28,21 +28,6 @@ class FakeEmbedder:
         return [self._vec(t) for t in texts]
 
 
-class FakeLLM:
-    """LLM scripté : renvoie les réponses dans l'ordre, ou une fonction de la requête."""
-
-    def __init__(self, responses):
-        self.responses = responses
-        self.calls = []
-
-    def complete(self, system, user, max_tokens=1024):
-        self.calls.append((system, user))
-        r = self.responses
-        if callable(r):
-            return r(system, user)
-        return r.pop(0) if isinstance(r, list) else r
-
-
 def make_chunks():
     def c(i, doc, art, text, statut="en vigueur", domaine="donnees_personnelles", page=1):
         return Chunk(f"{doc}::{i}", doc, f"Loi {doc}", text, art, page, domaine, "loi", statut, "fr")

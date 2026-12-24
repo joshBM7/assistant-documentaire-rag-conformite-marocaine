@@ -1,6 +1,6 @@
-from conftest import FakeLLM, make_chunks
+from conftest import make_chunks
 from ragconf.guardrails import REFUSAL_MESSAGE, check_answer
-from ragconf.pipeline import RAGPipeline, build_user_prompt
+from ragconf.pipeline import RAGPipeline, build_extractive_answer
 from ragconf.retrieve import Hit, HybridRetriever
 
 
@@ -36,36 +36,44 @@ def test_article_present_in_context_is_accepted():
     assert not check_answer("L'article 5 prévoit un délai de trente jours [S3].", hits()).refused
 
 
+def test_extractive_answer_selects_relevant_sentences_and_cites_the_source():
+    answer = build_extractive_answer("Quel délai de réponse ?", hits())
+    assert "délai de trente jours" in answer
+    assert "[S3]" in answer
+    assert "[S1]" not in answer and "[S2]" not in answer
+
+
+def test_extractive_answer_keeps_sentences_wrapped_across_lines():
+    source = Hit(make_chunks()[2], 1.0)
+    source.chunk.text = "Le délai de réponse est de trente\njours après réception."
+    answer = build_extractive_answer("délai de réponse", [source])
+    assert "Le délai de réponse est de trente jours après réception." in answer
+
+
 class StubDense:
     def search(self, query, n, where=None):
         return []
 
 
-def make_pipeline(llm):
-    return RAGPipeline(HybridRetriever(make_chunks(), StubDense()), llm, top_k=3)
+def make_pipeline():
+    return RAGPipeline(HybridRetriever(make_chunks(), StubDense()), top_k=3)
 
 
-def test_pipeline_answers_with_sources():
-    llm = FakeLLM("Une réponse est due sous trente jours [S1].")
-    ans = make_pipeline(llm).ask("délai de réponse à une demande d'accès à l'information")
+def test_pipeline_returns_retrieved_text_with_citations():
+    ans = make_pipeline().ask("délai de réponse à une demande d'accès à l'information")
     assert not ans.refused and ans.cited == [1]
     assert ans.sources[0].chunk.doc_id == "L2"
+    assert ans.sources[0].chunk.text in ans.answer
+    assert "[S1]" in ans.answer
     d = ans.to_dict()
     assert d["sources"][0]["ref"] == "S1" and "art. 5" in d["sources"][0]["label"]
-    assert "[S1]" in llm.calls[0][1]  # extraits numérotés dans le prompt
 
 
-def test_pipeline_refuses_without_calling_llm_when_nothing_retrieved():
-    llm = FakeLLM("ne doit pas être appelé")
-    ans = make_pipeline(llm).ask("zzzz qqqq")
-    assert ans.refused and ans.answer == REFUSAL_MESSAGE and llm.calls == []
+def test_pipeline_refuses_when_nothing_is_retrieved():
+    ans = make_pipeline().ask("zzzz qqqq")
+    assert ans.refused and ans.answer == REFUSAL_MESSAGE
 
 
-def test_pipeline_converts_uncited_answer_to_refusal():
-    ans = make_pipeline(FakeLLM("Réponse sans citation.")).ask("délai de réponse accès information")
-    assert ans.refused and ans.answer == REFUSAL_MESSAGE and ans.sources
-
-
-def test_prompt_contains_labels():
-    p = build_user_prompt("Q ?", hits())
-    assert "[S1] (Loi L1, art. 1, p. 1)" in p and p.endswith("Question : Q ?")
+def test_pipeline_answer_is_deterministic():
+    query = "délai de réponse accès information"
+    assert make_pipeline().ask(query).answer == make_pipeline().ask(query).answer

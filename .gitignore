@@ -3,5 +3,6 @@ __pycache__/
 *.pyc
 data/raw/
 data/index/
+data/survey.sqlite3
 data/eval/resultats.jsonl
 .pytest_cache/

@@ -24,11 +24,10 @@ class Settings:
 
     # Modèles
     embedding_model: str = os.getenv("EMBEDDING_MODEL", "intfloat/multilingual-e5-small")
+    embedding_threads: int = int(os.getenv("EMBEDDING_THREADS", "1"))
     reranker_model: str = os.getenv("RERANKER_MODEL", "")  # ex. BAAI/bge-reranker-v2-m3 ; vide = désactivé
-    llm_model: str = os.getenv("LLM_MODEL", "claude-sonnet-5-5")
-
     # Récupération
-    top_k: int = int(os.getenv("TOP_K", "5"))
+    top_k: int = int(os.getenv("TOP_K", "3"))
     candidates: int = int(os.getenv("CANDIDATES", "20"))
 
     # Découpage

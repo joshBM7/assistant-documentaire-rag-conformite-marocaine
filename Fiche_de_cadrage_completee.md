@@ -51,7 +51,7 @@ Réponse du groupe :
 |Cahier des charges, périmètre, architecture|Démontré|Document Word « Dataset · Cahier des charges · Périmètre et architecture »|
 |Collecte du corpus (7 textes)|Démontré|7 PDF dans `data/raw/`, `data/inventaire.csv`|
 |Extraction, nettoyage, découpage, indexation|Démontré|Sortie de `python -m ragconf.cli ingest` : 649 passages indexés|
-|Chaîne de question-réponse (recherche, génération, garde-fous)|Commencé|Code et tests unitaires ; pas encore démontrée sur le corpus réel avec le LLM \[À VÉRIFIER]|
+|Chaîne de question-réponse (recherche, restitution extractive, garde-fous)|Commencé|Code et tests unitaires ; qualité de recherche à mesurer sur le corpus réel \[À VÉRIFIER]|
 |Module de conformité|Commencé|Code et tests unitaires ; pas encore testé sur un document réel|
 |API FastAPI et interface Streamlit|Commencé|Code écrit ; endpoints testés par tests automatisés ; application non encore lancée de bout en bout|
 |Jeu d’évaluation (50 à 100 questions)|Prévu|Modèle de fichier `data/eval/questions.template.jsonl` ; questions à rédiger|
@@ -139,9 +139,9 @@ Preuve à présenter : Schéma d’architecture à jour et exemple de requête A
 
 Réponse du groupe :
 
-* **Schéma** : figure 1 du document « Dataset · Cahier des charges · Périmètre et architecture » (ingestion → requête → évaluation). Les composants effectivement utilisés sont : PyMuPDF, ChromaDB, rank-bm25, sentence-transformers (`intfloat/multilingual-e5-small`), API Anthropic, FastAPI, Streamlit. LangChain et Qdrant, cités comme options dans le document, n’ont pas été retenus \[À METTRE À JOUR dans le document].
+* **Schéma** : ingestion → indexation → recherche hybride → restitution extractive. Les composants effectivement utilisés sont : PyMuPDF, ChromaDB, rank-bm25, sentence-transformers (`intfloat/multilingual-e5-small`), FastAPI et Streamlit. Aucun LLM ni API de génération n'est utilisé.
 * **Ce qui fonctionne (démontré)** : ingestion et indexation.
-* **Flux** : `ingest` écrit `chunks.jsonl` et l’index Chroma ; à chaque question, la recherche hybride fusionne les résultats sémantiques et BM25 (fusion RRF), le LLM reçoit les passages numérotés \[S1], \[S2]…, puis les garde-fous valident la réponse.
+* **Flux** : `ingest` écrit `chunks.jsonl` et l’index Chroma ; à chaque question, la recherche hybride fusionne les résultats sémantiques et BM25 (fusion RRF), puis restitue les passages retrouvés tels quels avec des citations \[S1], \[S2]….
 * **Exemple de requête API** (après `uvicorn ragconf.api:app --port 8000`) :
 
 ```bash
@@ -162,7 +162,7 @@ Réponse du groupe :
 * **BM25 en complément** : les textes juridiques contiennent des termes exacts (numéros d’articles, intitulés) que la recherche sémantique seule retrouve mal.
 * **`multilingual-e5-small`** : modèle multilingue léger (français et arabe), utilisable sans GPU. Alternative plus lourde prévue : BGE-M3.
 * **FastAPI et Streamlit** : API simple et interface de démonstration rapide à produire.
-* **API Anthropic pour le LLM** : pas de GPU local nécessaire ; changer de modèle ne demande que de modifier `LLM\_MODEL`.
+* **Réponses extractives** : aucun modèle génératif ou appel distant ; les réponses reprennent les textes retrouvés, ce qui évite d'ajouter des affirmations non sourcées.
 
 **11. Comment gérez-vous l’état, la mémoire, les erreurs et les reprises ?**
 
@@ -171,7 +171,7 @@ Preuve à présenter : Modèle d’état, journal d’une exécution et exemple 
 Réponse du groupe :
 
 * **État et mémoire** : chaque question est traitée indépendamment, sans mémoire de conversation. L’état persistant se limite à `data/index/` (passages et index vectoriel), reconstruit à chaque `ingest`.
-* **Erreurs traitées** : fichier source absent (avertissement, document ignoré) ; colonne manquante dans l’inventaire (erreur explicite) ; échec de l’OCR (avertissement, page conservée telle quelle) ; réponse du LLM non exploitable en JSON dans le module de conformité (verdict « non déterminé ») ; document soumis de format ou de taille non accepté (HTTP 415 ou 413) ; texte de référence inconnu (HTTP 404).
+* **Erreurs traitées** : fichier source absent (avertissement, document ignoré) ; colonne manquante dans l’inventaire (erreur explicite) ; échec de l’OCR (avertissement, page conservée telle quelle) ; exigence reformulée sans correspondance exacte (verdict « non déterminé ») ; document soumis de format ou de taille non accepté (HTTP 415 ou 413) ; texte de référence inconnu (HTTP 404).
 * **Reprise** : pas de reprise partielle ; en cas d’échec de l’ingestion, on relance `ingest`, qui reconstruit tout.
 * **Journal d’une exécution** : le journal INFO de `ingest` donne pages et passages par document \[À COMPLÉTER : coller la sortie]. Le journal des requêtes n’est pas encore implémenté.
 
@@ -185,31 +185,31 @@ Preuve à présenter : Trace d’un scénario avec entrées, décisions, appels 
 
 Réponse du groupe :
 
-* **Précision** : le système n’est pas un agent autonome. C’est une chaîne à étapes fixes dont le LLM prend deux types de décisions encadrées : répondre ou refuser (jeton « INSUFFISANT »), et rendre un verdict par exigence (conforme, non conforme, non déterminé).
-* **Outils appelés** : recherche hybride (Chroma + BM25, reranking optionnel) et API du LLM. Aucun autre outil, aucune action externe.
+* **Précision** : le système n’est pas un agent autonome et ne génère pas de texte. C’est une chaîne à étapes fixes : recherche hybride, restitution des extraits cités, et vérification textuelle prudente des exigences.
+* **Outils appelés** : recherche hybride (Chroma + BM25, reranking optionnel). Aucun LLM, aucune API de génération et aucune action externe.
 * **Trace d’un scénario** : \[À COMPLÉTER : coller la sortie de `python -m ragconf.cli ask "Quel est le délai de réponse à une demande d’accès à l’information ?" --doc loi\_31\_13`, avec la question, les sources S1…S5 et la réponse].
 
 **13. Quel résultat obtenez-vous avec des règles ou une chaîne sans agent ?**
 
 Preuve à présenter : Comparaison sur les mêmes cas, avec le même budget de calcul.
 
-Réponse du groupe : la solution est elle-même une chaîne sans agent. La comparaison prévue porte sur les mêmes questions du jeu de test : (a) LLM seul sans récupération, (b) BM25 seul, (c) recherche sémantique seule, (d) recherche hybride, (e) hybride avec reranking. Statut : prévu, aucun résultat à ce jour.
+Réponse du groupe : la solution est une chaîne sans agent ni génération. La comparaison prévue porte sur les mêmes questions du jeu de test : (a) BM25 seul, (b) recherche sémantique seule, (c) recherche hybride, (d) hybride avec reranking. Statut : prévu, aucun résultat à ce jour.
 
 **14. Si plusieurs agents collaborent, quel rôle distinct remplit chacun ?**
 
 Preuve à présenter : Rôles, échanges et comparaison avec un agent unique. Sinon expliquer l’absence de multi-agents.
 
-Réponse du groupe : pas de multi-agents. Les tâches sont séquentielles et partagent le même contexte (passages retrouvés) ; plusieurs agents ajouteraient des appels au LLM, de la latence et du coût sans gain démontré. Le même LLM est appelé avec trois consignes différentes (répondre avec citations, extraire des exigences, juger une exigence), ce qui sépare les rôles sans multiplier les agents.
+Réponse du groupe : pas de multi-agents ni de LLM. Les tâches sont séquentielles : rechercher des passages, les restituer avec leurs références, puis comparer les exigences réglementaires au document soumis.
 
-**15. Comment vérifiez-vous une sortie du LLM avant de l’utiliser ?**
+**15. Comment vérifiez-vous une réponse avant de l’utiliser ?**
 
 Preuve à présenter : Validation du format, contrôle des sources, test métier et cas d’abstention.
 
 Réponse du groupe :
 
-* **Questions** : une réponse est refusée si elle ne contient aucune citation \[S#], si elle cite un extrait inexistant, si elle mentionne un numéro d’article absent du contexte fourni, ou si le modèle répond « INSUFFISANT ». Si aucun passage n’est retrouvé, le LLM n’est même pas appelé.
-* **Conformité** : la sortie doit être un JSON valide ; un verdict hors liste devient « non déterminé » ; un verdict « conforme » sans preuve extraite du document est rétrogradé en « non déterminé ».
-* **Limite** : ces contrôles ne garantissent pas que chaque phrase soit fidèle à sa source ; c’est ce que doivent mesurer RAGAS et la relecture d’un échantillon.
+* **Questions** : les réponses sont les passages retrouvés, copiés textuellement et accompagnés de citations \[S#] ; les citations et numéros d’article sont contrôlés. Sans passage retrouvé, le système refuse de répondre.
+* **Conformité** : seules les obligations explicites repérées par règles sont extraites ; seule une correspondance textuelle exacte est marquée « conforme ». Les rapprochements lexicaux et absences restent « non déterminés ».
+* **Limite** : le système ne comprend pas les reformulations ; les résultats de conformité nécessitent une vérification humaine.
 * **Preuve** : tests automatisés des garde-fous et du module de conformité.
 
 **16. Quelles actions exigent une validation humaine et quelles limites imposez-vous ?**
@@ -218,9 +218,9 @@ Preuve à présenter : Permissions, plafond d’appels, coût maximal et scénar
 
 Réponse du groupe :
 
-* **Permissions** : le système ne fait que lire le corpus et interroger le LLM ; il n’exécute aucune action sur des systèmes externes. La décision de conformité reste à l’humain (mention « aide à la décision, pas un avis juridique » dans l’interface et dans les rapports).
-* **Limites en place** : 5 passages par question ; 15 exigences par défaut dans l’API (20 en ligne de commande, 30 au maximum) ; longueur de réponse limitée ; fichiers limités à 15 Mo et aux formats PDF et TXT.
-* **Non implémenté** : plafond global d’appels ou de coût par session.
+* **Permissions** : le système lit le corpus et le document soumis localement ; il n’interroge aucun LLM ni service externe. La décision de conformité reste à l’humain.
+* **Limites en place** : passages limités par la configuration de recherche ; exigences limitées par la requête ; fichiers limités à 15 Mo et aux formats PDF et TXT.
+* **Non implémenté** : détection sémantique des reformulations dans les documents soumis.
 * **Scénario d’action refusée** : un fichier `.exe` est rejeté (HTTP 415) ; une question hors corpus reçoit un refus argumenté.
 
 **17. Quels tests prouvent que les fonctions annoncées marchent réellement ?**
@@ -229,8 +229,8 @@ Preuve à présenter : Tests automatisés, résultat daté et anomalies encore o
 
 Réponse du groupe :
 
-* **Tests** : 36 tests (`pytest -q`) couvrant le découpage par article, le nettoyage et l’ingestion d’un PDF de bout en bout, la recherche hybride (y compris avec ChromaDB), les garde-fous, la chaîne de réponse, le module de conformité, le calcul des métriques et les endpoints de l’API. Résultat du 20/11/2026 : 36 réussis \[À VÉRIFIER : relancer `pytest -q` sur la machine du groupe].
-* **Anomalies ouvertes** : les tests utilisent un faux modèle d’embeddings et un faux LLM ; ils prouvent la logique, pas la qualité des réponses sur le corpus réel.
+* **Tests** : tests (`pytest -q`) couvrant le découpage par article, le nettoyage et l’ingestion, la recherche hybride, les citations, la réponse extractive, la conformité textuelle, les métriques et les endpoints de l’API.
+* **Anomalies ouvertes** : les tests valident la logique déterministe mais ne mesurent pas la qualité de recherche sur le corpus réel.
 
 **18. Quels indicateurs avez-vous choisis et pourquoi conviennent-ils au projet ?**
 
@@ -246,10 +246,10 @@ Réponse du groupe :
 |Faux refus|Question avec réponse refusée à tort|Mesure l’utilité du système|
 |Fidélité et pertinence (RAGAS)|Réponse appuyée par les passages ; réponse adaptée à la question|Qualité de la génération|
 
-* **Baseline** : LLM seul sans récupération ; BM25 seul ; recherche sémantique seule.
+* **Baseline** : BM25 seul ; recherche sémantique seule ; recherche hybride avec et sans reranking.
 * **Protocole** : 50 à 100 questions (factuelles, de synthèse, de conformité, sans réponse) rédigées par le groupe, lot de réglage et lot de test séparés, commande `python -m ragconf.cli eval`.
 
-Correction prioritaire sur l’agent ou les tests : construire le jeu d’évaluation, tester le système avec le vrai LLM, définir la baseline.
+Correction prioritaire sur les tests : construire le jeu d’évaluation et mesurer le rappel de récupération et l'exactitude des citations.
 
 ## Résultats et déploiement
 
@@ -277,8 +277,8 @@ Preuve à présenter : Données manquantes, outil indisponible, prompt malveilla
 
 Réponse du groupe :
 
-* **Testées (tests automatisés)** : réponse du LLM sans citation ; citation d’un extrait inexistant ; article inventé ; réponse du LLM qui n’est pas du JSON ; document sans passage pertinent ; fichier au mauvais format ; texte de référence inconnu ; question vide ; fichier source manquant à l’ingestion.
-* **Non testées** : injection de consignes (prompt injection) dans un document soumis ; indisponibilité de l’API du LLM ; PDF scanné de mauvaise qualité sur le corpus réel \[À FAIRE].
+* **Testées (tests automatisés)** : citation d’un extrait inexistant ; article absent du contexte ; document sans passage pertinent ; correspondance textuelle exacte ou reformulée en conformité ; fichier au mauvais format ; texte de référence inconnu ; question vide ; fichier source manquant à l’ingestion.
+* **Non testées** : qualité de recherche sur le corpus réel ; PDF scanné de mauvaise qualité \[À FAIRE].
 
 **22. Un autre groupe peut-il installer et lancer votre application ?**
 
@@ -304,7 +304,7 @@ Preuve à présenter : Configuration sans secrets, contrôle d’accès et polit
 Réponse du groupe :
 
 * **Secrets** : la clé `ANTHROPIC\_API\_KEY` est dans `.env`, exclu du dépôt par `.gitignore` ; `.env.example` ne contient que des valeurs fictives.
-* **Données** : le corpus est public. Un document soumis pour contrôle est écrit dans un fichier temporaire le temps du traitement puis supprimé ; il est cependant envoyé au LLM via l’API.
+* **Données** : le corpus est public. Un document soumis pour contrôle est écrit dans un fichier temporaire le temps du traitement puis supprimé ; il n’est envoyé à aucun service externe.
 * **Accès** : aucune authentification sur l’API ; à ajouter avant toute exposition hors machine locale.
 * **Journalisation** : journal INFO de l’ingestion ; pas de journal des requêtes pour l’instant (à ajouter, sans enregistrer le contenu des documents soumis).
 
@@ -313,9 +313,9 @@ Réponse du groupe :
 |Indicateur|Baseline|Solution|Jeu ou scénario|
 |-|-|-|-|
 |Rappel de récupération (hit)|\[à mesurer : BM25 seul / sémantique seule]|\[à mesurer : hybride]|`questions.jsonl` (à construire)|
-|Exactitude des citations|\[à mesurer : sans objet pour LLM seul]|\[à mesurer]|`questions.jsonl` (à construire)|
-|Fidélité (RAGAS)|\[à mesurer : LLM seul]|\[à mesurer : RAG complet]|`questions.jsonl` (à construire)|
-|Refus correct (hors corpus)|\[à mesurer : LLM seul]|\[à mesurer]|questions `sans\_reponse`|
+|Exactitude des citations|\[à mesurer : BM25 / recherche dense]|\[à mesurer]|`questions.jsonl` (à construire)|
+|Fidélité / pertinence|\[à mesurer : BM25 / recherche dense]|\[à mesurer : réponses extractives]|`questions.jsonl` (à construire)|
+|Refus correct (hors corpus)|\[à mesurer : BM25 / recherche dense]|\[à mesurer]|questions `sans\_reponse`|
 |Latence et coût|\[à mesurer]|\[à mesurer]|par question et par rapport de conformité|
 
 Pour un projet industriel, démontrer en simulation et expliquer les limites du passage au réel. Pour un projet informatique, montrer les droits accordés aux outils et les actions qui exigent une validation humaine. (Projet informatique : l’outil est en lecture seule, voir question 16.)
@@ -332,7 +332,7 @@ Réponse du groupe : \[À COMPLÉTER : répartition réelle]. Pistes de tâches 
 
 Preuve à présenter : Cause précise, tentatives déjà faites et décision attendue.
 
-Réponse du groupe : pas de blocage technique à ce jour. Points de vigilance : disponibilité de la clé API du LLM et son coût pendant l’évaluation ; choix des documents réels pour tester la conformité ; temps nécessaire pour rédiger 50 à 100 questions de référence. Aide attendue : voir « Décision ou aide attendue de l’enseignant ».
+Réponse du groupe : pas de blocage technique à ce jour. Points de vigilance : choix des documents réels pour tester la conformité et temps nécessaire pour rédiger 50 à 100 questions de référence. Aide attendue : voir « Décision ou aide attendue de l’enseignant ».
 
 **27. Quelle affirmation ou fonctionnalité devez-vous corriger après cette revue ?**
 
@@ -361,7 +361,7 @@ Réponse du groupe : pas de réduction du périmètre à ce stade. Si le temps m
 
 Preuve à présenter : Jalon vérifiable et scénario exact qui permettra de le valider.
 
-Réponse du groupe : un tableau de résultats sur le jeu de test (rappel de récupération, exactitude des citations, refus correct, fidélité, latence et coût) comparant au moins le LLM seul, BM25 seul et la recherche hybride, plus une démonstration de bout en bout : question → réponse citée, question hors corpus → refus, document soumis → rapport de conformité.
+Réponse du groupe : un tableau de résultats sur le jeu de test (rappel de récupération et exactitude des citations) comparant BM25 seul, recherche sémantique et recherche hybride, plus une démonstration de bout en bout : question → extraits cités, question sans passage retrouvé → refus, document soumis → rapport de conformité.
 
 ### Plan de correction à valider
 

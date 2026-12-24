@@ -7,7 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 app = FastAPI(title="Assistant RAG – conformité des documents publics", version="0.1.0")
 MAX_UPLOAD_MB = 15
@@ -27,6 +27,12 @@ class AskRequest(BaseModel):
     top_k: int | None = None
 
 
+class SurveyRequest(BaseModel):
+    rating: int = Field(ge=1, le=5)
+    helpful: bool
+    topic: str = Field(min_length=1, max_length=80)
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -36,7 +42,19 @@ def health():
 def documents():
     """Liste des documents indexés (pour alimenter les filtres de l'interface)."""
     chunks = get_pipeline().retriever.chunks.values()
-    docs = {c.doc_id: {"doc_id": c.doc_id, "titre": c.titre, "domaine": c.domaine, "statut": c.statut} for c in chunks}
+    docs = {}
+    for chunk in chunks:
+        if chunk.doc_id not in docs:
+            docs[chunk.doc_id] = {
+                "doc_id": chunk.doc_id,
+                "titre": chunk.titre,
+                "type": chunk.type,
+                "domaine": chunk.domaine,
+                "statut": chunk.statut,
+                "langue": chunk.langue,
+                "passages": 0,
+            }
+        docs[chunk.doc_id]["passages"] += 1
     return sorted(docs.values(), key=lambda d: d["doc_id"])
 
 
@@ -46,6 +64,24 @@ def ask(req: AskRequest):
         raise HTTPException(400, "Question vide")
     ans = get_pipeline().ask(req.question, {"domaine": req.domaine, "doc_id": req.doc_id}, req.top_k)
     return ans.to_dict()
+
+
+@app.get("/survey/summary")
+def survey_summary():
+    from .survey import get_summary
+
+    return get_summary()
+
+
+@app.post("/survey")
+def survey_submit(req: SurveyRequest):
+    from .survey import save_response
+
+    topic = req.topic.strip()
+    if not topic:
+        raise HTTPException(422, "Le thème du sondage ne peut pas être vide")
+    save_response(req.rating, req.helpful, topic)
+    return {"status": "saved"}
 
 
 @app.post("/compliance")
@@ -74,8 +110,8 @@ async def compliance(file: UploadFile = File(...), ref: str = Form(...), max_req
     finally:
         os.unlink(tmp.name)
 
-    reqs = extract_requirements(ref_chunks, pipe.llm, max_requirements)
-    findings = check_document(text, reqs, pipe.llm)
+    reqs = extract_requirements(ref_chunks, max_requirements)
+    findings = check_document(text, reqs)
     return {
         "reference": ref_chunks[0].titre,
         "findings": [

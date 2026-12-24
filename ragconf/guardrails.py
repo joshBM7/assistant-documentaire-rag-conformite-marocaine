@@ -28,10 +28,10 @@ def _mentioned_articles(text: str) -> set[str]:
 
 
 def check_answer(raw: str, hits: list[Hit]) -> GuardResult:
-    """Valide la réponse du LLM. Toute réponse non vérifiable est transformée en refus."""
+    """Validate citations and article mentions in an answer."""
     text = raw.strip()
     if not text or text.upper().startswith(REFUSAL_TOKEN):
-        return GuardResult(True, "le modèle juge les extraits insuffisants")
+        return GuardResult(True, "les extraits sont insuffisants")
 
     cited = sorted({int(n) for n in CITE_RE.findall(text)})
     if not cited:

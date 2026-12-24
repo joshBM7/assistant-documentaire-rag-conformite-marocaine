@@ -1,7 +1,6 @@
-"""Vérification de conformité : exigences du référentiel -> verdict sur un document soumis."""
+"""Vérification déterministe et prudente d'un document par rapport à un texte."""
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass, field
 
@@ -11,18 +10,20 @@ from .retrieve import BM25Index
 
 VERDICTS = ("conforme", "non_conforme", "non_determine")
 
-EXTRACT_SYSTEM = """Tu aides à préparer un contrôle de conformité. À partir des extraits numérotés d'un texte \
-réglementaire, extrais les exigences VÉRIFIABLES sur un document (obligations, interdictions, délais, mentions \
-obligatoires, procédures). Formule chacune en une phrase simple et testable. N'invente rien et reste fidèle au texte.
-Réponds uniquement avec du JSON : [{"exigence": "...", "source": "S1"}]. Si rien n'est vérifiable, réponds []."""
-
-CHECK_SYSTEM = """Tu es un contrôleur de conformité. On te donne une exigence réglementaire et des extraits \
-numérotés (D1, D2…) d'un document soumis. Détermine si le document respecte l'exigence, en te fondant UNIQUEMENT \
-sur ces extraits.
-- "conforme" : un extrait démontre explicitement le respect de l'exigence ;
-- "non_conforme" : un extrait contredit l'exigence ou omet un élément qu'elle impose ;
-- "non_determine" : les extraits ne permettent pas de conclure.
-Réponds uniquement avec du JSON : {"verdict": "...", "justification": "une ou deux phrases", "preuves": ["D1"]}"""
+SENTENCE_RE = re.compile(r"(?<=[.!?؟])\s+|\n+")
+ARTICLE_HEADING_RE = re.compile(
+    r"^\s*(?:article|art\.)\s+(?:premier|1er|\d+(?:\s*[-–]\s*\d+)?"
+    r"(?:\s+(?:bis|ter|quater))?)\s*[:.\-–]?\s*|"
+    r"^\s*المادة\s+(?:\d+|الأولى)\s*[:.\-–]?\s*",
+    re.IGNORECASE,
+)
+REQUIREMENT_RE = re.compile(
+    r"(?<!\w)(?:doit|doivent|est tenu|sont tenus|a l'obligation|ont l'obligation|"
+    r"est obligatoire|sont obligatoires|est interdit|il est interdit|ne peut|ne peuvent|"
+    r"ne doit pas|ne doivent pas)(?!\w)|"
+    r"(?<!\w)(?:يجب|يتعين|يلتزم|تلتزم|يحظر|لا يجوز)(?!\w)",
+    re.IGNORECASE,
+)
 
 
 @dataclass
@@ -38,87 +39,93 @@ class Finding:
     requirement: Requirement
     verdict: str
     justification: str
-    preuves: list[str] = field(default_factory=list)  # extraits du document soumis
+    preuves: list[str] = field(default_factory=list)
 
 
-def extract_json(text: str):
-    """Extrait le premier objet/tableau JSON d'une réponse de LLM (avec ou sans bloc ```)."""
-    m = re.search(r"```(?:json)?\s*(.*?)```", text, re.S)
-    candidate = m.group(1) if m else text
-    positions = sorted((candidate.find(o), o, c) for o, c in (("[", "]"), ("{", "}")) if candidate.find(o) != -1)
-    for start, _, closer in positions:
-        end = candidate.rfind(closer)
-        if end > start:
-            try:
-                return json.loads(candidate[start : end + 1])
-            except json.JSONDecodeError:
-                continue
-    raise ValueError("JSON introuvable ou invalide dans la réponse du modèle")
+def _normalized_text(text: str) -> str:
+    return " ".join(re.findall(r"\w+", text.casefold()))
 
 
-def extract_requirements(chunks: list[Chunk], llm, max_requirements: int = 30, batch_chars: int = 6000) -> list[Requirement]:
-    batches: list[list[Chunk]] = []
-    cur: list[Chunk] = []
-    size = 0
-    for c in chunks:
-        if cur and size + len(c.text) > batch_chars:
-            batches.append(cur)
-            cur, size = [], 0
-        cur.append(c)
-        size += len(c.text)
-    if cur:
-        batches.append(cur)
+def extract_requirements(chunks: list[Chunk], max_requirements: int = 30) -> list[Requirement]:
+    """Keep verbatim regulatory sentences containing an explicit obligation."""
+    if max_requirements <= 0:
+        return []
 
-    reqs: list[Requirement] = []
+    requirements: list[Requirement] = []
     seen: set[str] = set()
-    for batch in batches:
-        user = "\n\n".join(f"[S{i}] ({c.label()})\n{c.text}" for i, c in enumerate(batch, start=1))
-        try:
-            data = extract_json(llm.complete(EXTRACT_SYSTEM, user, max_tokens=2000))
-        except ValueError:
-            continue
-        for item in data if isinstance(data, list) else []:
-            texte = str(item.get("exigence", "")).strip()
-            m = re.fullmatch(r"S(\d+)", str(item.get("source", "")).strip())
-            if not texte or not m or not 1 <= int(m.group(1)) <= len(batch) or texte.lower() in seen:
+    for chunk in chunks:
+        for sentence in SENTENCE_RE.split(chunk.text):
+            sentence = ARTICLE_HEADING_RE.sub("", sentence.strip(), count=1)
+            normalized = _normalized_text(sentence)
+            if not normalized or normalized in seen or not REQUIREMENT_RE.search(sentence):
                 continue
-            src = batch[int(m.group(1)) - 1]
-            seen.add(texte.lower())
-            reqs.append(Requirement(f"E{len(reqs) + 1}", texte, src.label(), src.chunk_id))
-            if len(reqs) >= max_requirements:
-                return reqs
-    return reqs
+            seen.add(normalized)
+            requirements.append(
+                Requirement(
+                    f"E{len(requirements) + 1}",
+                    sentence,
+                    chunk.label(),
+                    chunk.chunk_id,
+                )
+            )
+            if len(requirements) >= max_requirements:
+                return requirements
+    return requirements
 
 
-def check_document(doc_text: str, requirements: list[Requirement], llm, top_excerpts: int = 4) -> list[Finding]:
+def check_document(
+    doc_text: str,
+    requirements: list[Requirement],
+    top_excerpts: int = 4,
+) -> list[Finding]:
+    """Only mark verbatim matches compliant; lexical similarity alone stays undetermined."""
     excerpts = chunk_plain_text(doc_text)
     ids = [f"D{i}" for i in range(1, len(excerpts) + 1)]
     ex_map = dict(zip(ids, excerpts))
     index = BM25Index(ids, excerpts)
-
+    normalized_document = _normalized_text(doc_text)
     findings: list[Finding] = []
-    for req in requirements:
-        found = [i for i, _ in index.search(req.texte, top_excerpts)]
-        if not found:
-            findings.append(Finding(req, "non_determine", "Aucun passage du document ne semble traiter cette exigence."))
-            continue
-        user = f"Exigence : {req.texte}\n\nExtraits du document :\n\n" + "\n\n".join(f"[{i}] {ex_map[i]}" for i in found)
-        try:
-            data = extract_json(llm.complete(CHECK_SYSTEM, user, max_tokens=600))
-            verdict = data.get("verdict") if data.get("verdict") in VERDICTS else "non_determine"
-            justification = str(data.get("justification", "")).strip()
-            preuves = [p for p in data.get("preuves", []) if p in ex_map]
-        except (ValueError, AttributeError):
-            findings.append(Finding(req, "non_determine", "Réponse du modèle illisible."))
-            continue
-        if verdict == "conforme" and not preuves:  # pas de conformité sans preuve
-            verdict, justification = "non_determine", f"{justification} (aucune preuve citée)".strip()
-        findings.append(Finding(req, verdict, justification, [ex_map[p] for p in preuves]))
+    for requirement in requirements:
+        normalized_requirement = _normalized_text(requirement.texte)
+        found = [excerpt_id for excerpt_id, _ in index.search(requirement.texte, top_excerpts)]
+        exact_matches = [
+            excerpt
+            for excerpt in excerpts
+            if normalized_requirement and normalized_requirement in _normalized_text(excerpt)
+        ]
+        if normalized_requirement and normalized_requirement in normalized_document:
+            evidence = exact_matches or [ex_map[excerpt_id] for excerpt_id in found[:1]]
+            findings.append(
+                Finding(
+                    requirement,
+                    "conforme",
+                    "L'exigence figure textuellement dans le document.",
+                    evidence,
+                )
+            )
+        elif found:
+            findings.append(
+                Finding(
+                    requirement,
+                    "non_determine",
+                    "Des passages proches ont été retrouvés, mais aucune correspondance textuelle "
+                    "exacte ne permet de conclure automatiquement.",
+                    [ex_map[excerpt_id] for excerpt_id in found],
+                )
+            )
+        else:
+            findings.append(
+                Finding(
+                    requirement,
+                    "non_determine",
+                    "Aucun passage du document ne semble traiter cette exigence.",
+                )
+            )
     return findings
 
 
 def findings_to_markdown(findings: list[Finding], reference: str = "") -> str:
-    counts = {v: sum(f.verdict == v for f in findings) for v in VERDICTS}
+    counts = {verdict: sum(f.verdict == verdict for f in findings) for verdict in VERDICTS}
     lines = ["# Rapport de conformité", ""]
     if reference:
         lines += [f"Référentiel : {reference}", ""]
@@ -126,17 +133,18 @@ def findings_to_markdown(findings: list[Finding], reference: str = "") -> str:
         f"Exigences analysées : {len(findings)} — conformes : {counts['conforme']}, "
         f"non conformes : {counts['non_conforme']}, non déterminées : {counts['non_determine']}",
         "",
-        "> Aide à la décision : ce rapport ne remplace pas un avis juridique.",
+        "> Vérification déterministe par correspondance textuelle : une reformulation peut rester "
+        "non déterminée. Ce rapport ne remplace pas un avis juridique.",
         "",
     ]
     icon = {"conforme": "✅", "non_conforme": "❌", "non_determine": "❔"}
-    for f in findings:
+    for finding in findings:
         lines += [
-            f"## {f.requirement.id} {icon[f.verdict]} {f.verdict.replace('_', ' ')}",
-            f"**Exigence :** {f.requirement.texte}",
-            f"**Source :** {f.requirement.source_label}",
-            f"**Justification :** {f.justification}",
+            f"## {finding.requirement.id} {icon[finding.verdict]} {finding.verdict.replace('_', ' ')}",
+            f"**Exigence :** {finding.requirement.texte}",
+            f"**Source :** {finding.requirement.source_label}",
+            f"**Justification :** {finding.justification}",
         ]
-        lines += [f"> {p}" for p in f.preuves]
+        lines += [f"> {excerpt}" for excerpt in finding.preuves]
         lines.append("")
     return "\n".join(lines)

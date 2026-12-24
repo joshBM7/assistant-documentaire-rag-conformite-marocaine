@@ -21,16 +21,22 @@ class EmbedderLike(Protocol):
 class Embedder:
     """Modèle multilingue sentence-transformers (e5 / bge-m3). Chargement paresseux."""
 
-    def __init__(self, model_name: str):
+    def __init__(self, model_name: str, num_threads: int = 1):
+        if num_threads < 1:
+            raise ValueError("EMBEDDING_THREADS doit être supérieur ou égal à 1.")
         self.model_name = model_name
+        self.num_threads = num_threads
         self._model = None
         self._e5 = "e5" in model_name.lower()  # les modèles e5 exigent des préfixes
 
     @property
     def model(self):
         if self._model is None:
+            import torch
             from sentence_transformers import SentenceTransformer
 
+            # Avoid CPU thread oversubscription for single-query inference.
+            torch.set_num_threads(self.num_threads)
             self._model = SentenceTransformer(self.model_name)
         return self._model
 

@@ -1,13 +1,14 @@
 services:
   api:
     build: .
+    image: assistant-documentaire-rag-conformite:local
     env_file: .env
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]
     volumes: ["./data:/app/data"]
   ui:
-    build: .
+    image: assistant-documentaire-rag-conformite:local
     command: streamlit run app.py --server.port 8501 --server.address 0.0.0.0
     environment:
       API_URL: http://api:8000
-    ports: ["8501:8501"]
+    ports: ["127.0.0.1:8502:8501"]
     depends_on: [api]

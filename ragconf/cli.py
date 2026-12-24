@@ -4,12 +4,16 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import sys
 from pathlib import Path
 
 from .config import settings
 
 
 def main(argv: list[str] | None = None) -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")
+
     ap = argparse.ArgumentParser(prog="ragconf", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("ingest", help="extraction, découpage et indexation du corpus")
@@ -38,7 +42,11 @@ def main(argv: list[str] | None = None) -> None:
         chunks = build_chunks(settings)
         if not chunks:
             raise SystemExit("Aucun passage produit : vérifiez data/inventaire.csv et data/raw/.")
-        build_index(chunks, Embedder(settings.embedding_model), settings.index_dir)
+        build_index(
+            chunks,
+            Embedder(settings.embedding_model, settings.embedding_threads),
+            settings.index_dir,
+        )
         print(f"{len(chunks)} passages indexés dans {settings.index_dir}")
         return
 
@@ -62,8 +70,8 @@ def main(argv: list[str] | None = None) -> None:
         if not ref_chunks:
             raise SystemExit(f"doc_id inconnu : {args.ref}")
         pages = clean_pages(extract_pages(args.fichier))
-        reqs = extract_requirements(ref_chunks, pipe.llm, args.max)
-        findings = check_document("\n\n".join(pages), reqs, pipe.llm)
+        reqs = extract_requirements(ref_chunks, args.max)
+        findings = check_document("\n\n".join(pages), reqs)
         print(findings_to_markdown(findings, ref_chunks[0].titre))
 
     elif args.cmd == "eval":
